@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Tareas (Demo)</title>
+    
+    <style>
+        /* Variables CSS */
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2ecc71;
+            --background-color: #f4f7f6;
+            --card-background: #ffffff;
+            --text-color: #34495e;
+            --error-color: #e74c3c;
+        }
+
+        /* Estilos Generales */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-background);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 900px;
+            margin: 20px;
+            display: none; /* Oculto por defecto */
+        }
+
+        .container.active {
+            display: block; /* Mostrar solo si tiene la clase 'active' */
+        }
+
+        /* Estilos de Formulario (Inicio de Sesión) */
+        #login-screen {
+            max-width: 400px;
+            margin-top: 10vh;
+            text-align: center;
+        }
+
+        #login-form input {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        .error {
+            color: var(--error-color);
+            font-weight: bold;
+        }
+
+        /* Estilos del Panel de Control (Dashboard) */
+        #dashboard header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        #dashboard header h2 {
+            margin: 0;
+        }
+
+        .role-view {
+            padding: 20px 0;
+            border-top: 1px solid #ecf0f1;
+        }
+
+        .task-list-container h4 {
+            border-left: 5px solid var(--secondary-color);
+            padding-left: 10px;
+        }
+
+        /* Estilos de Tarea (Lista) */
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        ul li {
+            background: #f9f9f9;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .task-status {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+            color: white;
+            margin-right: 10px;
+        }
+
+        .status-pendiente { background-color: #f39c12; }
+        .status-progreso { background-color: var(--primary-color); }
+        .status-completada { background-color: var(--secondary-color); }
+
+        /* Ocultar Vistas por Rol */
+        .role-view {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="container active">
+        <h1>Iniciar Sesión</h1>
+        <form id="login-form">
+            <input type="email" id="email" placeholder="Email" required>
+            <input type="password" id="password" placeholder="Contraseña" required>
+            <button type="submit">Entrar</button>
+            <p id="login-message" class="error"></p>
+        </form>
+    </div>
+
+    <div id="dashboard" class="container">
+        <header>
+            <div class="user-info">
+                <h2>Panel de Control</h2>
+                <p>Usuario: <span id="user-name"></span> (<span id="user-role"></span>)</p>
+            </div>
+            <button id="logout-btn">Cerrar Sesión</button>
+        </header>
+
+        <main id="main-content">
+            <section id="admin-view" class="role-view">
+                <h3>Gestión de Usuarios (Administrador)</h3>
+                <p>Como Administrador, puedes crear/eliminar usuarios y asignar roles. (Funcionalidad simulada)</p>
+                <button>Crear Nuevo Usuario</button>
+                </section>
+
+            <section id="manager-view" class="role-view">
+                <h3>Mis Proyectos y Tareas (Gerente)</h3>
+                <button id="create-task-btn">Crear Nueva Tarea</button>
+                <div class="task-list-container">
+                    <h4>Tareas de Gestión/Proyectos</h4>
+                    <ul id="manager-tasks-list">
+                        </ul>
+                </div>
+            </section>
+
+            <section id="member-view" class="role-view">
+                <h3>Mis Tareas Asignadas (Miembro del Equipo)</h3>
+                <div class="task-list-container">
+                    <ul id="member-tasks-list">
+                        </ul>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. SIMULACIÓN DE DATOS ---
+
+        const USERS = [
+            { id: 101, email: 'admin@app.com', password: '123', name: 'Admin Maestro', role: 'Administrador' },
+            { id: 201, email: 'gerente@app.com', password: '123', name: 'Gerente López', role: 'Gerente de proyecto' },
+            { id: 301, email: 'miembro@app.com', password: '123', name: 'Miembro Pérez', role: 'Miembro del equipo' }
+        ];
+
+        // Nota: 'isManagerTask' simula que la tarea es de gestión para el gerente.
+        const TASKS = [
+            { id: 1, title: 'Diseñar la base de datos', assignedTo: 'Gerente López', status: 'Completada', isManagerTask: true },
+            { id: 2, title: 'Configurar el servidor web', assignedTo: 'Miembro Pérez', status: 'En Progreso', isManagerTask: false },
+            { id: 3, title: 'Crear interfaz de login', assignedTo: 'Miembro Pérez', status: 'Pendiente', isManagerTask: false },
+            { id: 4, title: 'Revisar reportes semanales', assignedTo: 'Gerente López', status: 'Pendiente', isManagerTask: true }
+        ];
+
+        let currentUser = null;
+
+        // --- 2. SELECTORES DE ELEMENTOS ---
+
+        const loginScreen = document.getElementById('login-screen');
+        const dashboard = document.getElementById('dashboard');
+        const loginForm = document.getElementById('login-form');
+        const loginMessage = document.getElementById('login-message');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const userNameSpan = document.getElementById('user-name');
+        const userRoleSpan = document.getElementById('user-role');
+        const adminView = document.getElementById('admin-view');
+        const managerView = document.getElementById('manager-view');
+        const memberView = document.getElementById('member-view');
+        const managerTasksList = document.getElementById('manager-tasks-list');
+        const memberTasksList = document.getElementById('member-tasks-list');
+
+        // --- 3. FUNCIONES PRINCIPALES ---
+
+        // Función para actualizar el estado de una tarea (lógica de Miembro del equipo)
+        window.updateTaskStatus = (taskId) => {
+            const task = TASKS.find(t => t.id === taskId);
+            if (task) {
+                // Lógica de actualización cíclica: Pendiente -> En Progreso -> Completada
+                if (task.status === 'Pendiente') {
+                    task.status = 'En Progreso';
+                } else if (task.status === 'En Progreso') {
+                    task.status = 'Completada';
+                } else if (task.status === 'Completada') {
+                    task.status = 'Pendiente'; // Opcional: ciclo completo
+                }
+                alert(`Tarea "${task.title}" actualizada a: ${task.status}`);
+                renderTasks(); // Volver a dibujar la lista
+            }
+        };
+
+        // Función para renderizar las tareas según el rol del usuario actual
+        function renderTasks() {
+            // Limpiar listas
+            managerTasksList.innerHTML = '';
+            memberTasksList.innerHTML = '';
+
+            TASKS.forEach(task => {
+                const li = document.createElement('li');
+                
+                // Crea el contenido HTML de la tarea
+                let taskHTML = `
+                    <span>${task.title} (Asignada a: ${task.assignedTo})</span>
+                    <span class="task-status status-${task.status.toLowerCase().replace(' ', '-')}">${task.status}</span>
+                `;
+                
+                // Muestra tareas para el Gerente
+                if (currentUser.role === 'Gerente de proyecto' && task.isManagerTask) {
+                    li.innerHTML = taskHTML;
+                    managerTasksList.appendChild(li);
+                } 
+                // Muestra tareas para el Miembro del equipo
+                else if (currentUser.role === 'Miembro del equipo' && task.assignedTo === currentUser.name) {
+                    // Agrega el botón de actualización para los miembros del equipo
+                    taskHTML += `<button onclick="updateTaskStatus(${task.id})">Actualizar Estado</button>`;
+                    li.innerHTML = taskHTML;
+                    memberTasksList.appendChild(li);
+                }
+            });
+        }
+
+        // Función para cambiar a la vista del Dashboard y activar el rol correcto
+        function showDashboard() {
+            loginScreen.classList.remove('active');
+            dashboard.classList.add('active');
+
+            userNameSpan.textContent = currentUser.name;
+            userRoleSpan.textContent = currentUser.role;
+
+            // Ocultar todas las vistas de rol
+            adminView.style.display = 'none';
+            managerView.style.display = 'none';
+            memberView.style.display = 'none';
+
+            // Mostrar la vista que corresponde al rol y renderizar tareas si aplica
+            if (currentUser.role === 'Administrador') {
+                adminView.style.display = 'block';
+            } else if (currentUser.role === 'Gerente de proyecto') {
+                managerView.style.display = 'block';
+                renderTasks();
+            } else if (currentUser.role === 'Miembro del equipo') {
+                memberView.style.display = 'block';
+                renderTasks();
+            }
+        }
+
+        // --- 4. MANEJO DE EVENTOS ---
+
+        // Evento de Inicio de Sesión
+        loginForm.addEventListener('submit', function(event) {
+            event.preventDefault(); 
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            const user = USERS.find(u => u.email === email && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                loginMessage.textContent = ''; 
+                showDashboard();
+            } else {
+                loginMessage.textContent = 'Credenciales incorrectas.';
+            }
+        });
+
+        // Evento de Cerrar Sesión
+        logoutBtn.addEventListener('click', function() {
+            currentUser = null;
+            dashboard.classList.remove('active');
+            loginScreen.classList.add('active');
+            loginForm.reset(); 
+        });
+
+        // Asegurar que solo la pantalla de login se muestre al cargar
+        document.addEventListener('DOMContentLoaded', () => {
+             loginScreen.classList.add('active');
+        });
+    </script>
+</body>
+</html>
